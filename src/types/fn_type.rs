@@ -7,9 +7,8 @@ use std::mem::forget;
 
 use crate::AddressSpace;
 use crate::context::ContextRef;
-use crate::support::LLVMString;
 use crate::types::traits::AsTypeRef;
-use crate::types::{PointerType, Type, BasicTypeEnum};
+use crate::types::{AnyType, PointerType, Type, BasicTypeEnum};
 
 /// A `FunctionType` is the type of a function variable.
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -18,7 +17,7 @@ pub struct FunctionType<'ctx> {
 }
 
 impl<'ctx> FunctionType<'ctx> {
-    pub(crate) fn new(fn_type: LLVMTypeRef) -> Self {
+    pub(crate) unsafe fn new(fn_type: LLVMTypeRef) -> Self {
         assert!(!fn_type.is_null());
 
         FunctionType {
@@ -92,7 +91,7 @@ impl<'ctx> FunctionType<'ctx> {
             Vec::from_raw_parts(ptr, count as usize, count as usize)
         };
 
-        raw_vec.iter().map(|val| BasicTypeEnum::new(*val)).collect()
+        raw_vec.iter().map(|val| unsafe { BasicTypeEnum::new(*val) }).collect()
     }
 
     /// Counts the number of param types this `FunctionType` has.
@@ -155,11 +154,6 @@ impl<'ctx> FunctionType<'ctx> {
         self.fn_type.get_context()
     }
 
-    /// Prints the definition of a `FunctionType` to a `LLVMString`.
-    pub fn print_to_string(self) -> LLVMString {
-        self.fn_type.print_to_string()
-    }
-
     // See Type::print_to_stderr note on 5.0+ status
     /// Prints the definition of an `IntType` to stderr. Not available in newer LLVM versions.
     #[llvm_versions(3.7..=4.0)]
@@ -193,7 +187,9 @@ impl<'ctx> FunctionType<'ctx> {
             return None;
         }
 
-        Some(BasicTypeEnum::new(ty))
+        unsafe {
+            Some(BasicTypeEnum::new(ty))
+        }
     }
 
     // REVIEW: Can you do undef for functions?

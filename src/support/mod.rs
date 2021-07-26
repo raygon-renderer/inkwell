@@ -18,7 +18,7 @@ pub struct LLVMString {
 }
 
 impl LLVMString {
-    pub(crate) fn new(ptr: *const c_char) -> Self {
+    pub(crate) unsafe fn new(ptr: *const c_char) -> Self {
         LLVMString {
             ptr,
         }
@@ -35,22 +35,18 @@ impl LLVMString {
 
     /// This method will allocate a c string through LLVM
     pub(crate) fn create_from_c_str(string: &CStr) -> LLVMString {
-        let ptr = unsafe {
-            LLVMCreateMessage(string.as_ptr() as *const _)
-        };
-
-        LLVMString::new(ptr)
+        unsafe {
+            LLVMString::new(LLVMCreateMessage(string.as_ptr() as *const _))
+        }
     }
 
     /// This method will allocate a c string through LLVM
     pub(crate) fn create_from_str(string: &str) -> LLVMString {
         debug_assert_eq!(string.as_bytes()[string.as_bytes().len() - 1], 0);
 
-        let ptr = unsafe {
-            LLVMCreateMessage(string.as_ptr() as *const _)
-        };
-
-        LLVMString::new(ptr)
+        unsafe {
+            LLVMString::new(LLVMCreateMessage(string.as_ptr() as *const _))
+        }
     }
 }
 
@@ -162,41 +158,6 @@ pub fn enable_llvm_pretty_stack_trace() {
     unsafe {
         LLVMEnablePrettyStackTrace()
     }
-}
-
-#[deprecated = "Use llvm_enum attr instead"]
-macro_rules! enum_rename {
-    ($(#[$enum_attrs:meta])* $enum_name:ident <=> $llvm_enum_name:ident {
-        $($(#[$variant_attrs:meta])* $args:ident <=> $llvm_args:ident,)+
-    }) => (
-        #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
-        $(#[$enum_attrs])*
-        pub enum $enum_name {
-            $(
-                $(#[$variant_attrs])*
-                $args,
-            )*
-        }
-
-        impl $enum_name {
-            #[allow(dead_code)]
-            pub(crate) fn new(llvm_enum: $llvm_enum_name) -> Self {
-                match llvm_enum {
-                    $(
-                        $llvm_enum_name::$llvm_args => $enum_name::$args,
-                    )*
-                }
-            }
-
-            pub(crate) fn as_llvm_enum(&self) -> $llvm_enum_name {
-                match *self {
-                    $(
-                        $enum_name::$args => $llvm_enum_name::$llvm_args,
-                    )*
-                }
-            }
-        }
-    );
 }
 
 /// This function takes in a Rust string and either:

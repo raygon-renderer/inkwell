@@ -4,9 +4,8 @@ use llvm_sys::prelude::LLVMValueRef;
 use std::ffi::CStr;
 use std::fmt;
 
-use crate::support::LLVMString;
 use crate::types::ArrayType;
-use crate::values::traits::AsValueRef;
+use crate::values::traits::{AnyValue, AsValueRef};
 use crate::values::{Value, InstructionValue};
 
 /// An `ArrayValue` is a block of contiguous constants or variables.
@@ -16,7 +15,7 @@ pub struct ArrayValue<'ctx> {
 }
 
 impl<'ctx> ArrayValue<'ctx> {
-    pub(crate) fn new(value: LLVMValueRef) -> Self {
+    pub(crate) unsafe fn new(value: LLVMValueRef) -> Self {
         assert!(!value.is_null());
 
         ArrayValue {
@@ -24,20 +23,17 @@ impl<'ctx> ArrayValue<'ctx> {
         }
     }
 
-    /// Gets the string name of an `ArrayValue`. If the value is a constant, this will
+    /// Gets the name of an `ArrayValue`. If the value is a constant, this will
     /// return an empty string.
     pub fn get_name(&self) -> &CStr {
         self.array_value.get_name()
     }
 
-    /// Sets the name of an `ArrayValue`. If the value is a constant, this is a noop.
-    pub fn set_name(self, name: &str) {
-        self.array_value.set_name(name);
-    }
-
     /// Gets the type of this `ArrayValue`.
     pub fn get_type(self) -> ArrayType<'ctx> {
-        ArrayType::new(self.array_value.get_type())
+        unsafe {
+            ArrayType::new(self.array_value.get_type())
+        }
     }
 
     /// Determines whether or not this value is null.
@@ -48,11 +44,6 @@ impl<'ctx> ArrayValue<'ctx> {
     /// Determines whether or not this value is undefined.
     pub fn is_undef(self) -> bool {
         self.array_value.is_undef()
-    }
-
-    /// Prints this `ArrayValue` to a string.
-    pub fn print_to_string(self) -> LLVMString {
-        self.array_value.print_to_string()
     }
 
     /// Prints this `ArrayValue` to standard error.

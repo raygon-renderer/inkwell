@@ -3,7 +3,6 @@ use llvm_sys::prelude::LLVMValueRef;
 
 use std::ffi::CStr;
 
-use crate::support::LLVMString;
 use crate::types::{AsTypeRef, IntType, PointerType};
 use crate::values::{AsValueRef, InstructionValue, IntValue, Value};
 
@@ -13,7 +12,7 @@ pub struct PointerValue<'ctx> {
 }
 
 impl<'ctx> PointerValue<'ctx> {
-    pub(crate) fn new(value: LLVMValueRef) -> Self {
+    pub(crate) unsafe fn new(value: LLVMValueRef) -> Self {
         assert!(!value.is_null());
 
         PointerValue {
@@ -21,16 +20,16 @@ impl<'ctx> PointerValue<'ctx> {
         }
     }
 
+    /// Gets the name of a `StructValue`. If the value is a constant, this will
+    /// return an empty string.
     pub fn get_name(&self) -> &CStr {
         self.ptr_value.get_name()
     }
 
-    pub fn set_name(self, name: &str) {
-        self.ptr_value.set_name(name);
-    }
-
     pub fn get_type(self) -> PointerType<'ctx> {
-        PointerType::new(self.ptr_value.get_type())
+        unsafe {
+            PointerType::new(self.ptr_value.get_type())
+        }
     }
 
     pub fn is_null(self) -> bool {
@@ -54,10 +53,6 @@ impl<'ctx> PointerValue<'ctx> {
     /// ```
     pub fn is_const(self) -> bool {
         self.ptr_value.is_const()
-    }
-
-    pub fn print_to_string(self) -> LLVMString {
-        self.ptr_value.print_to_string()
     }
 
     pub fn print_to_stderr(self) {
@@ -94,27 +89,21 @@ impl<'ctx> PointerValue<'ctx> {
     }
 
     pub fn const_to_int(self, int_type: IntType<'ctx>) -> IntValue<'ctx> {
-        let value = unsafe {
-            LLVMConstPtrToInt(self.as_value_ref(), int_type.as_type_ref())
-        };
-
-        IntValue::new(value)
+        unsafe {
+            IntValue::new(LLVMConstPtrToInt(self.as_value_ref(), int_type.as_type_ref()))
+        }
     }
 
     pub fn const_cast(self, ptr_type: PointerType<'ctx>) -> PointerValue<'ctx> {
-        let value = unsafe {
-            LLVMConstPointerCast(self.as_value_ref(), ptr_type.as_type_ref())
-        };
-
-        PointerValue::new(value)
+        unsafe {
+            PointerValue::new(LLVMConstPointerCast(self.as_value_ref(), ptr_type.as_type_ref()))
+        }
     }
 
     pub fn const_address_space_cast(self, ptr_type: PointerType<'ctx>) -> PointerValue<'ctx> {
-        let value = unsafe {
-            LLVMConstAddrSpaceCast(self.as_value_ref(), ptr_type.as_type_ref())
-        };
-
-        PointerValue::new(value)
+        unsafe {
+            PointerValue::new(LLVMConstAddrSpaceCast(self.as_value_ref(), ptr_type.as_type_ref()))
+        }
     }
 
     pub fn replace_all_uses_with(self, other: PointerValue<'ctx>) {

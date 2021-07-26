@@ -1,20 +1,21 @@
 //! A `Builder` enables you to build instructions.
 
-use either::{Either, Left, Right};
-use llvm_sys::core::{LLVMBuildAdd, LLVMBuildAlloca, LLVMBuildAnd, LLVMBuildArrayAlloca, LLVMBuildArrayMalloc, LLVMBuildAtomicRMW, LLVMBuildBr, LLVMBuildCall, LLVMBuildCast, LLVMBuildCondBr, LLVMBuildExtractValue, LLVMBuildFAdd, LLVMBuildFCmp, LLVMBuildFDiv, LLVMBuildFence, LLVMBuildFMul, LLVMBuildFNeg, LLVMBuildFree, LLVMBuildFSub, LLVMBuildGEP, LLVMBuildICmp, LLVMBuildInsertValue, LLVMBuildIsNotNull, LLVMBuildIsNull, LLVMBuildLoad, LLVMBuildMalloc, LLVMBuildMul, LLVMBuildNeg, LLVMBuildNot, LLVMBuildOr, LLVMBuildPhi, LLVMBuildPointerCast, LLVMBuildRet, LLVMBuildRetVoid, LLVMBuildStore, LLVMBuildSub, LLVMBuildUDiv, LLVMBuildUnreachable, LLVMBuildXor, LLVMDisposeBuilder, LLVMGetElementType, LLVMGetInsertBlock, LLVMGetReturnType, LLVMGetTypeKind, LLVMInsertIntoBuilder, LLVMPositionBuilderAtEnd, LLVMTypeOf, LLVMBuildExtractElement, LLVMBuildInsertElement, LLVMBuildIntToPtr, LLVMBuildPtrToInt, LLVMInsertIntoBuilderWithName, LLVMClearInsertionPosition, LLVMPositionBuilder, LLVMPositionBuilderBefore, LLVMBuildAggregateRet, LLVMBuildStructGEP, LLVMBuildInBoundsGEP, LLVMBuildPtrDiff, LLVMBuildNSWAdd, LLVMBuildNUWAdd, LLVMBuildNSWSub, LLVMBuildNUWSub, LLVMBuildNSWMul, LLVMBuildNUWMul, LLVMBuildSDiv, LLVMBuildSRem, LLVMBuildURem, LLVMBuildFRem, LLVMBuildNSWNeg, LLVMBuildNUWNeg, LLVMBuildFPToUI, LLVMBuildFPToSI, LLVMBuildSIToFP, LLVMBuildUIToFP, LLVMBuildFPTrunc, LLVMBuildFPExt, LLVMBuildIntCast, LLVMBuildFPCast, LLVMBuildSExtOrBitCast, LLVMBuildZExtOrBitCast, LLVMBuildTruncOrBitCast, LLVMBuildSwitch, LLVMAddCase, LLVMBuildShl, LLVMBuildAShr, LLVMBuildLShr, LLVMBuildGlobalString, LLVMBuildGlobalStringPtr, LLVMBuildExactSDiv, LLVMBuildTrunc, LLVMBuildSExt, LLVMBuildZExt, LLVMBuildSelect, LLVMBuildAddrSpaceCast, LLVMBuildBitCast, LLVMBuildShuffleVector, LLVMBuildVAArg, LLVMBuildIndirectBr, LLVMAddDestination};
+use llvm_sys::core::{LLVMBuildAdd, LLVMBuildAlloca, LLVMBuildAnd, LLVMBuildArrayAlloca, LLVMBuildArrayMalloc, LLVMBuildAtomicRMW, LLVMBuildBr, LLVMBuildCall, LLVMBuildCast, LLVMBuildCondBr, LLVMBuildExtractValue, LLVMBuildFAdd, LLVMBuildFCmp, LLVMBuildFDiv, LLVMBuildFence, LLVMBuildFMul, LLVMBuildFNeg, LLVMBuildFree, LLVMBuildFSub, LLVMBuildGEP, LLVMBuildICmp, LLVMBuildInsertValue, LLVMBuildIsNotNull, LLVMBuildIsNull, LLVMBuildLoad, LLVMBuildMalloc, LLVMBuildMul, LLVMBuildNeg, LLVMBuildNot, LLVMBuildOr, LLVMBuildPhi, LLVMBuildPointerCast, LLVMBuildRet, LLVMBuildRetVoid, LLVMBuildStore, LLVMBuildSub, LLVMBuildUDiv, LLVMBuildUnreachable, LLVMBuildXor, LLVMDisposeBuilder, LLVMGetInsertBlock, LLVMInsertIntoBuilder, LLVMPositionBuilderAtEnd, LLVMBuildExtractElement, LLVMBuildInsertElement, LLVMBuildIntToPtr, LLVMBuildPtrToInt, LLVMInsertIntoBuilderWithName, LLVMClearInsertionPosition, LLVMPositionBuilder, LLVMPositionBuilderBefore, LLVMBuildAggregateRet, LLVMBuildStructGEP, LLVMBuildInBoundsGEP, LLVMBuildPtrDiff, LLVMBuildNSWAdd, LLVMBuildNUWAdd, LLVMBuildNSWSub, LLVMBuildNUWSub, LLVMBuildNSWMul, LLVMBuildNUWMul, LLVMBuildSDiv, LLVMBuildSRem, LLVMBuildURem, LLVMBuildFRem, LLVMBuildNSWNeg, LLVMBuildNUWNeg, LLVMBuildFPToUI, LLVMBuildFPToSI, LLVMBuildSIToFP, LLVMBuildUIToFP, LLVMBuildFPTrunc, LLVMBuildFPExt, LLVMBuildIntCast, LLVMBuildFPCast, LLVMBuildSExtOrBitCast, LLVMBuildZExtOrBitCast, LLVMBuildTruncOrBitCast, LLVMBuildSwitch, LLVMAddCase, LLVMBuildShl, LLVMBuildAShr, LLVMBuildLShr, LLVMBuildGlobalString, LLVMBuildGlobalStringPtr, LLVMBuildExactSDiv, LLVMBuildTrunc, LLVMBuildSExt, LLVMBuildZExt, LLVMBuildSelect, LLVMBuildAddrSpaceCast, LLVMBuildBitCast, LLVMBuildShuffleVector, LLVMBuildVAArg, LLVMBuildIndirectBr, LLVMAddDestination, LLVMBuildInvoke, LLVMBuildResume, LLVMBuildLandingPad, LLVMSetCleanup, LLVMAddClause};
 #[llvm_versions(3.9..=latest)]
 use llvm_sys::core::LLVMBuildAtomicCmpXchg;
 #[llvm_versions(8.0..=latest)]
 use llvm_sys::core::{LLVMBuildMemCpy, LLVMBuildMemMove};
 use llvm_sys::prelude::{LLVMBuilderRef, LLVMValueRef};
-use llvm_sys::{LLVMTypeKind};
 
 use crate::{AtomicOrdering, AtomicRMWBinOp, IntPredicate, FloatPredicate};
 use crate::basic_block::BasicBlock;
 use crate::support::to_c_str;
-use crate::values::{AggregateValue, AggregateValueEnum, AsValueRef, BasicValue, BasicValueEnum, PhiValue, FunctionValue, IntValue, PointerValue, VectorValue, InstructionValue, GlobalValue, IntMathValue, FloatMathValue, PointerMathValue, InstructionOpcode, CallSiteValue};
+use crate::values::{AggregateValue, AggregateValueEnum, AsValueRef, FunctionValue, BasicValue, BasicValueEnum, PhiValue, IntValue, PointerValue, VectorValue, InstructionValue, GlobalValue, IntMathValue, FloatMathValue, PointerMathValue, InstructionOpcode, CallSiteValue};
+#[llvm_versions(7.0..=latest)]
+use crate::debug_info::DILocation;
 #[llvm_versions(3.9..=latest)]
 use crate::values::StructValue;
+use crate::values::CallableValue;
 use crate::types::{AsTypeRef, BasicType, IntMathType, FloatMathType, PointerType, PointerMathType};
 
 use std::marker::PhantomData;
@@ -26,7 +27,7 @@ pub struct Builder<'ctx> {
 }
 
 impl<'ctx> Builder<'ctx> {
-    pub(crate) fn new(builder: LLVMBuilderRef) -> Self {
+    pub(crate) unsafe fn new(builder: LLVMBuilderRef) -> Self {
         debug_assert!(!builder.is_null());
 
         Builder {
@@ -64,7 +65,9 @@ impl<'ctx> Builder<'ctx> {
             value.map_or_else(|| LLVMBuildRetVoid(self.builder), |value| LLVMBuildRet(self.builder, value.as_value_ref()))
         };
 
-        InstructionValue::new(value)
+        unsafe {
+            InstructionValue::new(value)
+        }
     }
 
     /// Builds a function return instruction for a return type which is an aggregate type (ie structs and arrays).
@@ -98,12 +101,16 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildAggregateRet(self.builder, args.as_mut_ptr(), args.len() as u32)
         };
 
-        InstructionValue::new(value)
+        unsafe {
+            InstructionValue::new(value)
+        }
     }
 
-    /// Builds a function call instruction. It can take either a `FunctionValue` or a `PointerValue`
-    /// which is a function pointer. It will panic if the `PointerValue` is not a function pointer.
-    /// This may be turned into a Result in the future, however.
+    /// Builds a function call instruction. 
+    /// [`FunctionValue`]s can be implicitly converted into a [`CallableValue`]. 
+    /// See [`CallableValue`] for details on calling a [`PointerValue`] that points to a function.
+    ///
+    /// [`FunctionValue`]: crate::values::FunctionValue
     ///
     /// # Example
     ///
@@ -131,32 +138,16 @@ impl<'ctx> Builder<'ctx> {
     /// ```
     pub fn build_call<F>(&self, function: F, args: &[BasicValueEnum<'ctx>], name: &str) -> CallSiteValue<'ctx>
     where
-        F: Into<FunctionOrPointerValue<'ctx>>,
+        F: Into<CallableValue<'ctx>>,
     {
-        let fn_val_ref = match function.into() {
-            Left(val) => val.as_value_ref(),
-            Right(val) => {
-                // If using a pointer value, we must validate it's a valid function ptr
-                let value_ref = val.as_value_ref();
-                let ty_kind = unsafe { LLVMGetTypeKind(LLVMGetElementType(LLVMTypeOf(value_ref))) };
-                let is_a_fn_ptr = match ty_kind {
-                    LLVMTypeKind::LLVMFunctionTypeKind => true,
-                    _ => false,
-                };
-
-                // REVIEW: We should probably turn this into a Result?
-                assert!(is_a_fn_ptr, "build_call called with a pointer which is not a function pointer");
-
-                value_ref
-            },
-        };
+        let callable_value = function.into();
+        let fn_val_ref = callable_value.as_value_ref();
 
         // LLVM gets upset when void return calls are named because they don't return anything
-        let name = unsafe {
-            match LLVMGetTypeKind(LLVMGetReturnType(LLVMGetElementType(LLVMTypeOf(fn_val_ref)))) {
-                LLVMTypeKind::LLVMVoidTypeKind => "",
-                _ => name,
-            }
+        let name = if callable_value.returns_void() {
+            ""
+        } else {
+            name
         };
 
         let c_string = to_c_str(name);
@@ -167,7 +158,386 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildCall(self.builder, fn_val_ref, args.as_mut_ptr(), args.len() as u32, c_string.as_ptr())
         };
 
-        CallSiteValue::new(value)
+        unsafe {
+            CallSiteValue::new(value)
+        }
+    }
+
+    /// An invoke is similar to a normal function call, but used to
+    /// call functions that may throw an exception, and then respond to the exception.
+    ///
+    /// When the called function returns normally, the `then` block is evaluated next. If instead
+    /// the function threw an exception, the `catch` block is entered. The first non-phi
+    /// instruction of the catch block must be a `landingpad` instruction. See also
+    /// [`Builder::build_landing_pad`].
+    ///
+    /// The [`add_prune_eh_pass`] turns an invoke into a call when the called function is
+    /// guaranteed to never throw an exception.
+    ///
+    /// [`add_prune_eh_pass`]: crate::passes::PassManager::add_prune_eh_pass
+    ///
+    /// This example catches C++ exceptions of type `int`, and returns `0` if an exceptions is thrown.
+    /// For usage of a cleanup landing pad and the `resume` instruction, see [`Builder::build_resume`] 
+    /// ```no_run
+    /// use inkwell::context::Context;
+    /// use inkwell::AddressSpace;
+    /// use inkwell::module::Linkage;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("sum");
+    /// let builder = context.create_builder();
+    ///
+    /// let f32_type = context.f32_type();
+    /// let fn_type = f32_type.fn_type(&[], false);
+    ///
+    /// // we will pretend this function can throw an exception
+    /// let function = module.add_function("bomb", fn_type, None);
+    /// let basic_block = context.append_basic_block(function, "entry");
+    ///
+    /// builder.position_at_end(basic_block);
+    ///
+    /// let pi = f32_type.const_float(::std::f64::consts::PI);
+    ///
+    /// builder.build_return(Some(&pi));
+    ///
+    /// let function2 = module.add_function("wrapper", fn_type, None);
+    /// let basic_block2 = context.append_basic_block(function2, "entry");
+    ///
+    /// builder.position_at_end(basic_block2);
+    ///
+    /// let then_block = context.append_basic_block(function2, "then_block");
+    /// let catch_block = context.append_basic_block(function2, "catch_block");
+    ///
+    /// let call_site = builder.build_invoke(function, &[], then_block, catch_block, "get_pi");
+    ///
+    /// {
+    ///     builder.position_at_end(then_block);
+    ///
+    ///     // in the then_block, the `call_site` value is defined and can be used
+    ///     let result = call_site.try_as_basic_value().left().unwrap();
+    ///
+    ///     builder.build_return(Some(&result));
+    /// }
+    ///
+    /// {
+    ///     builder.position_at_end(catch_block);
+    ///
+    ///     // the personality function used by C++
+    ///     let personality_function = {
+    ///         let name = "__gxx_personality_v0";
+    ///         let linkage = Some(Linkage::External);
+    ///
+    ///         module.add_function(name, context.i64_type().fn_type(&[], false), linkage)
+    ///     };
+    ///
+    ///     // type of an exception in C++
+    ///     let i8_ptr_type = context.i32_type().ptr_type(AddressSpace::Generic);
+    ///     let i32_type = context.i32_type();
+    ///     let exception_type = context.struct_type(&[i8_ptr_type.into(), i32_type.into()], false);
+    ///
+    ///     let null = i8_ptr_type.const_zero();
+    ///     let res = builder.build_landing_pad(exception_type, personality_function, &[null.into()], false, "res");
+    ///
+    ///     // we handle the exception by returning a default value
+    ///     builder.build_return(Some(&f32_type.const_zero()));
+    /// }
+    /// ```
+    pub fn build_invoke<F>(
+        &self,
+        function: F,
+        args: &[BasicValueEnum<'ctx>],
+        then_block: BasicBlock<'ctx>,
+        catch_block: BasicBlock<'ctx>,
+        name: &str,
+    ) -> CallSiteValue<'ctx>
+    where
+        F: Into<CallableValue<'ctx>>,
+    {
+        let callable_value = function.into();
+        let fn_val_ref = callable_value.as_value_ref();
+
+        // LLVM gets upset when void return calls are named because they don't return anything
+        let name = if callable_value.returns_void() {
+            ""
+        } else {
+            name
+        };
+
+        let c_string = to_c_str(name);
+        let mut args: Vec<LLVMValueRef> = args.iter().map(|val| val.as_value_ref()).collect();
+        let value = unsafe {
+            LLVMBuildInvoke(
+                self.builder,
+                fn_val_ref,
+                args.as_mut_ptr(),
+                args.len() as u32,
+                then_block.basic_block,
+                catch_block.basic_block,
+                c_string.as_ptr(),
+            )
+        };
+
+        unsafe {
+            CallSiteValue::new(value)
+        }
+    }
+
+    /// Landing pads are places where control flow jumps to if a [`Builder::build_invoke`] triggered an exception. 
+    /// The landing pad will match the exception against its *clauses*. Depending on the clause
+    /// that is matched, the exception can then be handled, or resumed after some optional cleanup, 
+    /// causing the exception to bubble up.
+    /// 
+    /// Exceptions in LLVM are designed based on the needs of a C++ compiler, but can be used more generally.
+    /// Here are some specific examples of landing pads. For a full example of handling an exception, see [`Builder::build_invoke`].
+    /// 
+    /// * **cleanup**: a cleanup landing pad is always visited when unwinding the stack.
+    ///   A cleanup is extra code that needs to be run when unwinding a scope. C++ destructors are a typical example. 
+    ///   In a language with reference counting, the cleanup block can decrement the refcount of values in scope.
+    ///   The [`Builder::build_resume`] function has a full example using a cleanup lading pad.
+    /// 
+    /// ```no_run
+    /// use inkwell::context::Context;
+    /// use inkwell::AddressSpace;
+    /// use inkwell::module::Linkage;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("sum");
+    /// let builder = context.create_builder();
+    /// 
+    /// // type of an exception in C++
+    /// let i8_ptr_type = context.i8_type().ptr_type(AddressSpace::Generic);
+    /// let i32_type = context.i32_type();
+    /// let exception_type = context.struct_type(&[i8_ptr_type.into(), i32_type.into()], false);
+    /// 
+    /// // the personality function used by C++
+    /// let personality_function = {
+    ///     let name = "__gxx_personality_v0";
+    ///     let linkage = Some(Linkage::External);
+    ///
+    ///     module.add_function(name, context.i64_type().fn_type(&[], false), linkage)
+    /// };
+    /// 
+    /// // make the cleanup landing pad
+    /// let res = builder.build_landing_pad( exception_type, personality_function, &[], true, "res");
+    /// ```
+    /// 
+    /// * **catch all**: An implementation of the C++ `catch(...)`, which catches all exceptions. 
+    /// A catch clause with a NULL pointer value will match anything.
+    /// 
+    /// ```no_run
+    /// use inkwell::context::Context;
+    /// use inkwell::AddressSpace;
+    /// use inkwell::module::Linkage;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("sum");
+    /// let builder = context.create_builder();
+    /// 
+    /// // type of an exception in C++
+    /// let i8_ptr_type = context.i8_type().ptr_type(AddressSpace::Generic);
+    /// let i32_type = context.i32_type();
+    /// let exception_type = context.struct_type(&[i8_ptr_type.into(), i32_type.into()], false);
+    /// 
+    /// // the personality function used by C++
+    /// let personality_function = {
+    ///     let name = "__gxx_personality_v0";
+    ///     let linkage = Some(Linkage::External);
+    ///
+    ///     module.add_function(name, context.i64_type().fn_type(&[], false), linkage)
+    /// };
+    /// 
+    /// // make a null pointer of type i8
+    /// let null = i8_ptr_type.const_zero();
+    /// 
+    /// // make the catch all landing pad
+    /// let res = builder.build_landing_pad(exception_type, personality_function, &[null.into()], false, "res");
+    /// ```
+    /// 
+    /// * **catch a type of exception**: Catch a specific type of exception. The example uses C++'s type info.
+    /// 
+    /// ```no_run
+    /// use inkwell::context::Context;
+    /// use inkwell::module::Linkage;
+    /// use inkwell::AddressSpace;
+    /// use inkwell::values::BasicValue;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("sum");
+    /// let builder = context.create_builder();
+    /// 
+    /// // type of an exception in C++
+    /// let i8_ptr_type = context.i8_type().ptr_type(AddressSpace::Generic);
+    /// let i32_type = context.i32_type();
+    /// let exception_type = context.struct_type(&[i8_ptr_type.into(), i32_type.into()], false);
+    /// 
+    /// // the personality function used by C++
+    /// let personality_function = {
+    ///     let name = "__gxx_personality_v0";
+    ///     let linkage = Some(Linkage::External);
+    ///
+    ///     module.add_function(name, context.i64_type().fn_type(&[], false), linkage)
+    /// };
+    /// 
+    /// // link in the C++ type info for the `int` type
+    /// let type_info_int = module.add_global(i8_ptr_type, Some(AddressSpace::Generic), "_ZTIi");
+    /// type_info_int.set_linkage(Linkage::External);
+    /// 
+    /// // make the catch landing pad
+    /// let clause = type_info_int.as_basic_value_enum();
+    /// let res = builder.build_landing_pad(exception_type, personality_function, &[clause], false, "res");
+    /// ```
+    /// 
+    /// * **filter**: A filter clause encodes that only some types of exceptions are valid at this
+    /// point. A filter clause is made by constructing a clause from a constant array.
+    /// 
+    /// ```no_run
+    /// use inkwell::context::Context;
+    /// use inkwell::module::Linkage;
+    /// use inkwell::values::AnyValue;
+    /// use inkwell::AddressSpace;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("sum");
+    /// let builder = context.create_builder();
+    /// 
+    /// // type of an exception in C++
+    /// let i8_ptr_type = context.i8_type().ptr_type(AddressSpace::Generic);
+    /// let i32_type = context.i32_type();
+    /// let exception_type = context.struct_type(&[i8_ptr_type.into(), i32_type.into()], false);
+    /// 
+    /// // the personality function used by C++
+    /// let personality_function = {
+    ///     let name = "__gxx_personality_v0";
+    ///     let linkage = Some(Linkage::External);
+    ///
+    ///     module.add_function(name, context.i64_type().fn_type(&[], false), linkage)
+    /// };
+    /// 
+    /// // link in the C++ type info for the `int` type
+    /// let type_info_int = module.add_global(i8_ptr_type, Some(AddressSpace::Generic), "_ZTIi");
+    /// type_info_int.set_linkage(Linkage::External);
+    /// 
+    /// // make the filter landing pad
+    /// let filter_pattern = i8_ptr_type.const_array(&[type_info_int.as_any_value_enum().into_pointer_value()]);
+    /// let res = builder.build_landing_pad(exception_type, personality_function, &[filter_pattern.into()], false, "res");
+    /// ```
+    pub fn build_landing_pad<T>(
+        &self,
+        exception_type: T,
+        personality_function: FunctionValue<'ctx>,
+        clauses: &[BasicValueEnum<'ctx>],
+        is_cleanup: bool,
+        name: &str
+    ) -> BasicValueEnum<'ctx>
+    where
+        T: BasicType<'ctx>,
+    {
+        let c_string = to_c_str(name);
+        let num_clauses = clauses.len() as u32;
+
+        let value = unsafe {
+            LLVMBuildLandingPad(
+                self.builder,
+                exception_type.as_type_ref(),
+                personality_function.as_value_ref(),
+                num_clauses,
+                c_string.as_ptr(),
+            )
+        };
+
+
+        for clause in clauses {
+            unsafe {
+                LLVMAddClause(value, clause.as_value_ref());
+            }
+        }
+
+        unsafe {
+            LLVMSetCleanup(value, is_cleanup as _);
+        };
+
+        unsafe {
+            BasicValueEnum::new(value)
+        }
+    }
+
+    /// Resume propagation of an existing (in-flight) exception whose unwinding was interrupted with a landingpad instruction.
+    ///
+    /// This example uses a cleanup landing pad. A cleanup is extra code that needs to be run when 
+    /// unwinding a scope. C++ destructors are a typical example. In a language with reference counting, 
+    /// the cleanup block can decrement the refcount of values in scope.
+    ///
+    /// ```no_run
+    /// use inkwell::context::Context;
+    /// use inkwell::AddressSpace;
+    /// use inkwell::module::Linkage;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("sum");
+    /// let builder = context.create_builder();
+    ///
+    /// let f32_type = context.f32_type();
+    /// let fn_type = f32_type.fn_type(&[], false);
+    ///
+    /// // we will pretend this function can throw an exception
+    /// let function = module.add_function("bomb", fn_type, None);
+    /// let basic_block = context.append_basic_block(function, "entry");
+    ///
+    /// builder.position_at_end(basic_block);
+    ///
+    /// let pi = f32_type.const_float(::std::f64::consts::PI);
+    ///
+    /// builder.build_return(Some(&pi));
+    ///
+    /// let function2 = module.add_function("wrapper", fn_type, None);
+    /// let basic_block2 = context.append_basic_block(function2, "entry");
+    ///
+    /// builder.position_at_end(basic_block2);
+    ///
+    /// let then_block = context.append_basic_block(function2, "then_block");
+    /// let catch_block = context.append_basic_block(function2, "catch_block");
+    ///
+    /// let call_site = builder.build_invoke(function, &[], then_block, catch_block, "get_pi");
+    ///
+    /// {
+    ///     builder.position_at_end(then_block);
+    ///
+    ///     // in the then_block, the `call_site` value is defined and can be used
+    ///     let result = call_site.try_as_basic_value().left().unwrap();
+    ///
+    ///     builder.build_return(Some(&result));
+    /// }
+    ///
+    /// {
+    ///     builder.position_at_end(catch_block);
+    ///
+    ///     // the personality function used by C++
+    ///     let personality_function = {
+    ///         let name = "__gxx_personality_v0";
+    ///         let linkage = Some(Linkage::External);
+    ///
+    ///         module.add_function(name, context.i64_type().fn_type(&[], false), linkage)
+    ///     };
+    ///
+    ///     // type of an exception in C++
+    ///     let i8_ptr_type = context.i32_type().ptr_type(AddressSpace::Generic);
+    ///     let i32_type = context.i32_type();
+    ///     let exception_type = context.struct_type(&[i8_ptr_type.into(), i32_type.into()], false);
+    ///
+    ///     // make the landing pad; must give a concrete type to the slice
+    ///     let res = builder.build_landing_pad( exception_type, personality_function, &[], true, "res");
+    ///
+    ///     // do cleanup ...
+    ///
+    ///     builder.build_resume(res);
+    /// }
+    /// ```
+    pub fn build_resume<V : BasicValue<'ctx>>(&self, value: V) -> InstructionValue<'ctx> {
+        let val = unsafe { LLVMBuildResume(self.builder, value.as_value_ref()) };
+
+        unsafe {
+            InstructionValue::new(val)
+        }
     }
 
     // REVIEW: Doesn't GEP work on array too?
@@ -247,7 +617,9 @@ impl<'ctx> Builder<'ctx> {
         let c_string = to_c_str(name);
         let value = unsafe { LLVMBuildStructGEP(self.builder, ptr.as_value_ref(), index, c_string.as_ptr()) };
 
-        Ok(PointerValue::new(value))
+        unsafe {
+            Ok(PointerValue::new(value))
+        }
     }
 
     /// Builds an instruction which calculates the difference of two pointers.
@@ -277,12 +649,13 @@ impl<'ctx> Builder<'ctx> {
     /// ```
     pub fn build_ptr_diff(&self, lhs_ptr: PointerValue<'ctx>, rhs_ptr: PointerValue<'ctx>, name: &str) -> IntValue<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildPtrDiff(self.builder, lhs_ptr.as_value_ref(), rhs_ptr.as_value_ref(), c_string.as_ptr())
         };
 
-        IntValue::new(value)
+        unsafe {
+            IntValue::new(value)
+        }
     }
 
     // SubTypes: Maybe this should return PhiValue<T>? That way we could force incoming values to be of T::Value?
@@ -292,12 +665,13 @@ impl<'ctx> Builder<'ctx> {
     // REVIEW: Not sure if we can enforce the above somehow via types.
     pub fn build_phi<T: BasicType<'ctx>>(&self, type_: T, name: &str) -> PhiValue<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildPhi(self.builder, type_.as_type_ref(), c_string.as_ptr())
         };
 
-        PhiValue::new(value)
+        unsafe {
+            PhiValue::new(value)
+        }
     }
 
     /// Builds a store instruction. It allows you to store a value of type `T` in a pointer to a type `T`.
@@ -330,7 +704,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildStore(self.builder, value.as_value_ref(), ptr.as_value_ref())
         };
 
-        InstructionValue::new(value)
+        unsafe {
+            InstructionValue::new(value)
+        }
     }
 
     /// Builds a load instruction. It allows you to retrieve a value of type `T` from a pointer to a type `T`.
@@ -360,34 +736,37 @@ impl<'ctx> Builder<'ctx> {
     /// ```
     pub fn build_load(&self, ptr: PointerValue<'ctx>, name: &str) -> BasicValueEnum<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildLoad(self.builder, ptr.as_value_ref(), c_string.as_ptr())
         };
 
-        BasicValueEnum::new(value)
+        unsafe {
+            BasicValueEnum::new(value)
+        }
     }
 
     // TODOC: Stack allocation
     pub fn build_alloca<T: BasicType<'ctx>>(&self, ty: T, name: &str) -> PointerValue<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildAlloca(self.builder, ty.as_type_ref(), c_string.as_ptr())
         };
 
-        PointerValue::new(value)
+        unsafe {
+            PointerValue::new(value)
+        }
     }
 
     // TODOC: Stack allocation
     pub fn build_array_alloca<T: BasicType<'ctx>>(&self, ty: T, size: IntValue<'ctx>, name: &str) -> PointerValue<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildArrayAlloca(self.builder, ty.as_type_ref(), size.as_value_ref(), c_string.as_ptr())
         };
 
-        PointerValue::new(value)
+        unsafe {
+            PointerValue::new(value)
+        }
     }
 
     /// Build a [memcpy](https://llvm.org/docs/LangRef.html#llvm-memcpy-intrinsic) instruction.
@@ -426,7 +805,9 @@ impl<'ctx> Builder<'ctx> {
             )
         };
 
-        Ok(PointerValue::new(value))
+        unsafe {
+            Ok(PointerValue::new(value))
+        }
     }
 
     /// Build a [memmove](http://llvm.org/docs/LangRef.html#llvm-memmove-intrinsic) instruction.
@@ -465,7 +846,9 @@ impl<'ctx> Builder<'ctx> {
             )
         };
 
-        Ok(PointerValue::new(value))
+        unsafe {
+            Ok(PointerValue::new(value))
+        }
     }
 
     // TODOC: Heap allocation
@@ -481,7 +864,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildMalloc(self.builder, ty.as_type_ref(), c_string.as_ptr())
         };
 
-        Ok(PointerValue::new(value))
+        unsafe {
+            Ok(PointerValue::new(value))
+        }
     }
 
     // TODOC: Heap allocation
@@ -502,16 +887,16 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildArrayMalloc(self.builder, ty.as_type_ref(), size.as_value_ref(), c_string.as_ptr())
         };
 
-        Ok(PointerValue::new(value))
+        unsafe {
+            Ok(PointerValue::new(value))
+        }
     }
 
     // SubType: <P>(&self, ptr: PointerValue<P>) -> InstructionValue {
     pub fn build_free(&self, ptr: PointerValue<'ctx>) -> InstructionValue<'ctx> {
-        let val = unsafe {
-            LLVMBuildFree(self.builder, ptr.as_value_ref())
-        };
-
-        InstructionValue::new(val)
+        unsafe {
+            InstructionValue::new(LLVMBuildFree(self.builder, ptr.as_value_ref()))
+        }
     }
 
     pub fn insert_instruction(&self, instruction: &InstructionValue<'ctx>, name: Option<&str>) {
@@ -530,11 +915,9 @@ impl<'ctx> Builder<'ctx> {
     }
 
     pub fn get_insert_block(&self) -> Option<BasicBlock<'ctx>> {
-        let bb = unsafe {
-            LLVMGetInsertBlock(self.builder)
-        };
-
-        BasicBlock::new(bb)
+        unsafe {
+            BasicBlock::new(LLVMGetInsertBlock(self.builder))
+        }
     }
 
     // TODO: Possibly make this generic over sign via struct metadata or subtypes
@@ -617,12 +1000,13 @@ impl<'ctx> Builder<'ctx> {
         name: &str,
     ) -> PointerValue<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildAddrSpaceCast(self.builder, ptr_val.as_value_ref(), ptr_type.as_type_ref(), c_string.as_ptr())
         };
 
-        PointerValue::new(value)
+        unsafe {
+            PointerValue::new(value)
+        }
     }
 
     /// Builds a bitcast instruction. A bitcast reinterprets the bits of one value
@@ -658,12 +1042,13 @@ impl<'ctx> Builder<'ctx> {
         V: BasicValue<'ctx>,
     {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildBitCast(self.builder, val.as_value_ref(), ty.as_type_ref(), c_string.as_ptr())
         };
 
-        BasicValueEnum::new(value)
+        unsafe {
+            BasicValueEnum::new(value)
+        }
     }
 
     pub fn build_int_s_extend_or_bit_cast<T: IntMathValue<'ctx>>(&self, int_value: T, int_type: T::BaseType, name: &str) -> T {
@@ -1148,12 +1533,13 @@ impl<'ctx> Builder<'ctx> {
         name: &str,
     ) -> BasicValueEnum<'ctx> {
         let c_string = to_c_str(name);
-
         let value = unsafe {
             LLVMBuildCast(self.builder, op.into(), from_value.as_value_ref(), to_type.as_type_ref(), c_string.as_ptr())
         };
 
-        BasicValueEnum::new(value)
+        unsafe {
+            BasicValueEnum::new(value)
+        }
     }
 
     // SubType: <F, T>(&self, from: &PointerValue<F>, to: &PointerType<T>, name: &str) -> PointerValue<T> {
@@ -1204,7 +1590,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildBr(self.builder, destination_block.basic_block)
         };
 
-        InstructionValue::new(value)
+        unsafe {
+            InstructionValue::new(value)
+        }
     }
 
     pub fn build_conditional_branch(
@@ -1217,7 +1605,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildCondBr(self.builder, comparison.as_value_ref(), then_block.basic_block, else_block.basic_block)
         };
 
-        InstructionValue::new(value)
+        unsafe {
+            InstructionValue::new(value)
+        }
     }
 
     pub fn build_indirect_branch<BV: BasicValue<'ctx>>(
@@ -1235,7 +1625,9 @@ impl<'ctx> Builder<'ctx> {
             }
         }
 
-        InstructionValue::new(value)
+        unsafe {
+            InstructionValue::new(value)
+        }
     }
 
     // SubType: <I>(&self, value: &IntValue<I>, name) -> IntValue<I> {
@@ -1373,7 +1765,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildExtractValue(self.builder, agg.as_value_ref(), index, c_string.as_ptr())
         };
 
-        Some(BasicValueEnum::new(value))
+        unsafe {
+            Some(BasicValueEnum::new(value))
+        }
     }
 
     /// Builds an insert value instruction which inserts a `BasicValue` into a struct
@@ -1429,7 +1823,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildInsertValue(self.builder, agg.as_value_ref(), value.as_value_ref(), index, c_string.as_ptr())
         };
 
-        Some(AggregateValueEnum::new(value))
+        unsafe {
+            Some(AggregateValueEnum::new(value))
+        }
     }
 
     /// Builds an extract element instruction which extracts a `BasicValueEnum`
@@ -1463,7 +1859,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildExtractElement(self.builder, vector.as_value_ref(), index.as_value_ref(), c_string.as_ptr())
         };
 
-        BasicValueEnum::new(value)
+        unsafe {
+            BasicValueEnum::new(value)
+        }
     }
 
     /// Builds an insert element instruction which inserts a `BasicValue` into a vector
@@ -1504,7 +1902,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildInsertElement(self.builder, vector.as_value_ref(), element.as_value_ref(), index.as_value_ref(), c_string.as_ptr())
         };
 
-        VectorValue::new(value)
+        unsafe {
+            VectorValue::new(value)
+        }
     }
 
     pub fn build_unreachable(&self) -> InstructionValue<'ctx> {
@@ -1512,7 +1912,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildUnreachable(self.builder)
         };
 
-        InstructionValue::new(val)
+        unsafe {
+            InstructionValue::new(val)
+        }
     }
 
     // REVIEW: Not sure if this should return InstructionValue or an actual value
@@ -1524,7 +1926,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildFence(self.builder, atomic_ordering.into(), num, c_string.as_ptr())
         };
 
-        InstructionValue::new(val)
+        unsafe {
+            InstructionValue::new(val)
+        }
     }
 
     // SubType: <P>(&self, ptr: &PointerValue<P>, name) -> IntValue<bool> {
@@ -1596,7 +2000,9 @@ impl<'ctx> Builder<'ctx> {
             }
         }
 
-        InstructionValue::new(switch_value)
+        unsafe {
+            InstructionValue::new(switch_value)
+        }
     }
 
     // SubTypes: condition can only be IntValue<bool> or VectorValue<IntValue<Bool>>
@@ -1606,7 +2012,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildSelect(self.builder, condition.as_value_ref(), then.as_value_ref(), else_.as_value_ref(), c_string.as_ptr())
         };
 
-        BasicValueEnum::new(value)
+        unsafe {
+            BasicValueEnum::new(value)
+        }
     }
 
     // The unsafety of this function should be fixable with subtypes. See GH #32
@@ -1627,7 +2035,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildGlobalStringPtr(self.builder, c_string_value.as_ptr(), c_string_name.as_ptr())
         };
 
-        GlobalValue::new(value)
+        unsafe {
+            GlobalValue::new(value)
+        }
     }
 
     // REVIEW: Do we need to constrain types here? subtypes?
@@ -1637,7 +2047,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildShuffleVector(self.builder, left.as_value_ref(), right.as_value_ref(), mask.as_value_ref(), c_string.as_ptr())
         };
 
-        VectorValue::new(value)
+        unsafe {
+            VectorValue::new(value)
+        }
     }
 
     // REVIEW: Is return type correct?
@@ -1650,7 +2062,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildVAArg(self.builder, list.as_value_ref(), type_.as_type_ref(), c_string.as_ptr())
         };
 
-        BasicValueEnum::new(value)
+        unsafe {
+            BasicValueEnum::new(value)
+        }
     }
 
     /// Builds an atomicrmw instruction. It allows you to atomically modify memory.
@@ -1698,7 +2112,9 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildAtomicRMW(self.builder, op.into(), ptr.as_value_ref(), value.as_value_ref(), ordering.into(), false as i32)
         };
 
-        Ok(IntValue::new(val))
+        unsafe {
+            Ok(IntValue::new(val))
+        }
     }
 
     /// Builds a cmpxchg instruction. It allows you to atomically compare and replace memory.
@@ -1761,11 +2177,68 @@ impl<'ctx> Builder<'ctx> {
             LLVMBuildAtomicCmpXchg(self.builder, ptr.as_value_ref(), cmp.as_value_ref(), new.as_value_ref(), success.into(), failure.into(), false as i32)
         };
 
-        Ok(StructValue::new(val))
+        unsafe {
+            Ok(StructValue::new(val))
+        }
+    }
+
+    /// Set the debug info source location of the instruction currently pointed at by the builder
+    #[llvm_versions(7.0..=latest)]
+    pub fn set_current_debug_location(
+        &self,
+        context: &'ctx crate::context::Context,
+        location: DILocation<'ctx>,
+    ) {
+        use llvm_sys::core::LLVMMetadataAsValue;
+        use llvm_sys::core::LLVMSetCurrentDebugLocation;
+        unsafe {
+            LLVMSetCurrentDebugLocation(
+                self.builder,
+                LLVMMetadataAsValue(context.context, location.metadata_ref),
+            );
+        }
+    }
+
+    /// Get the debug info source location of the instruction currently pointed at by the builder,
+    /// if available.
+    #[llvm_versions(7.0..=latest)]
+    pub fn get_current_debug_location(
+        &self,
+    ) -> Option<DILocation<'ctx>>
+     {
+        use llvm_sys::core::LLVMGetCurrentDebugLocation;
+        use llvm_sys::core::LLVMValueAsMetadata;
+        let metadata_ref = unsafe {
+            LLVMGetCurrentDebugLocation(
+                self.builder,
+            )
+        };
+        if metadata_ref.is_null() {
+            return None;
+        }
+        Some(DILocation {
+            metadata_ref: unsafe { LLVMValueAsMetadata(metadata_ref)},
+            _marker: PhantomData,
+        })
+    }
+
+    /// Unset the debug info source location of the instruction currently pointed at by the
+    /// builder. If there isn't any debug info, this is a no-op.
+    pub fn unset_current_debug_location(
+        &self,
+    ) {
+        use llvm_sys::core::LLVMSetCurrentDebugLocation;
+        unsafe {
+            LLVMSetCurrentDebugLocation(
+                self.builder,
+                std::ptr::null_mut(),
+            );
+        }
     }
 }
 
 /// Used by build_memcpy and build_memmove
+#[llvm_versions(8.0..=latest)]
 fn is_alignment_ok(align: u32) -> bool {
     // This replicates the assertions LLVM runs.
     //
@@ -1779,19 +2252,5 @@ impl Drop for Builder<'_> {
         unsafe {
             LLVMDisposeBuilder(self.builder);
         }
-    }
-}
-
-type FunctionOrPointerValue<'ctx> = Either<FunctionValue<'ctx>, PointerValue<'ctx>>;
-
-impl<'ctx> Into<FunctionOrPointerValue<'ctx>> for FunctionValue<'ctx> {
-    fn into(self) -> FunctionOrPointerValue<'ctx> {
-        Left(self)
-    }
-}
-
-impl<'ctx> Into<FunctionOrPointerValue<'ctx>> for PointerValue<'ctx> {
-    fn into(self) -> FunctionOrPointerValue<'ctx> {
-        Right(self)
     }
 }

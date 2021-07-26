@@ -1,8 +1,14 @@
 //! A `Context` is an opaque owner and manager of core global data.
 
 use llvm_sys::core::{LLVMAppendBasicBlockInContext, LLVMContextCreate, LLVMContextDispose, LLVMCreateBuilderInContext, LLVMDoubleTypeInContext, LLVMFloatTypeInContext, LLVMFP128TypeInContext, LLVMInsertBasicBlockInContext, LLVMInt16TypeInContext, LLVMInt1TypeInContext, LLVMInt32TypeInContext, LLVMInt64TypeInContext, LLVMInt8TypeInContext, LLVMIntTypeInContext, LLVMModuleCreateWithNameInContext, LLVMStructCreateNamed, LLVMStructTypeInContext, LLVMVoidTypeInContext, LLVMHalfTypeInContext, LLVMGetGlobalContext, LLVMPPCFP128TypeInContext, LLVMConstStructInContext, LLVMMDNodeInContext, LLVMMDStringInContext, LLVMGetMDKindIDInContext, LLVMX86FP80TypeInContext, LLVMConstStringInContext, LLVMContextSetDiagnosticHandler};
-#[llvm_versions(4.0..=latest)]
+#[llvm_versions(3.9..=latest)]
 use llvm_sys::core::{LLVMCreateEnumAttribute, LLVMCreateStringAttribute};
+#[llvm_versions(3.6..7.0)]
+use llvm_sys::core::{LLVMConstInlineAsm};
+#[llvm_versions(7.0..=latest)]
+use llvm_sys::core::{LLVMGetInlineAsm};
+#[llvm_versions(7.0..=latest)]
+use crate::InlineAsmDialect;
 use llvm_sys::prelude::{LLVMContextRef, LLVMTypeRef, LLVMValueRef, LLVMDiagnosticInfoRef};
 use llvm_sys::ir_reader::LLVMParseIRInContext;
 use llvm_sys::target::{LLVMIntPtrTypeForASInContext, LLVMIntPtrTypeInContext};
@@ -11,7 +17,7 @@ use once_cell::sync::Lazy;
 use parking_lot::{Mutex, MutexGuard};
 
 use crate::AddressSpace;
-#[llvm_versions(4.0..=latest)]
+#[llvm_versions(3.9..=latest)]
 use crate::attributes::Attribute;
 use crate::basic_block::BasicBlock;
 use crate::builder::Builder;
@@ -19,8 +25,8 @@ use crate::memory_buffer::MemoryBuffer;
 use crate::module::Module;
 use crate::support::{to_c_str, LLVMString};
 use crate::targets::TargetData;
-use crate::types::{BasicTypeEnum, FloatType, IntType, StructType, VoidType, AsTypeRef};
-use crate::values::{AsValueRef, BasicMetadataValueEnum, BasicValueEnum, FunctionValue, StructValue, MetadataValue, VectorValue};
+use crate::types::{BasicTypeEnum, FloatType, IntType, StructType, VoidType, AsTypeRef, FunctionType};
+use crate::values::{AsValueRef, BasicMetadataValueEnum, BasicValueEnum, FunctionValue, StructValue, MetadataValue, VectorValue, PointerValue};
 
 use std::marker::PhantomData;
 use std::mem::{forget, ManuallyDrop};
@@ -35,12 +41,8 @@ use std::thread_local;
 // This is still technically unsafe because another program in the same process
 // could also be accessing the global context via the C API. `get_global` has been
 // marked unsafe for this reason. Iff this isn't the case then this should be fully safe.
-static GLOBAL_CTX: Lazy<Mutex<Context>> = Lazy::new(|| {
-    let ctx = unsafe {
-        LLVMGetGlobalContext()
-    };
-
-    Mutex::new(Context::new(ctx))
+static GLOBAL_CTX: Lazy<Mutex<Context>> = Lazy::new(|| unsafe {
+    Mutex::new(Context::new(LLVMGetGlobalContext()))
 });
 
 thread_local! {
@@ -61,7 +63,7 @@ pub struct Context {
 unsafe impl Send for Context {}
 
 impl Context {
-    pub(crate) fn new(context: LLVMContextRef) -> Self {
+    pub(crate) unsafe fn new(context: LLVMContextRef) -> Self {
         assert!(!context.is_null());
 
         Context {
@@ -79,11 +81,9 @@ impl Context {
     /// let context = Context::create();
     /// ```
     pub fn create() -> Self {
-        let context = unsafe {
-            LLVMContextCreate()
-        };
-
-        Context::new(context)
+        unsafe {
+            Context::new(LLVMContextCreate())
+        }
     }
 
     /// Gets a `Mutex<Context>` which points to the global context singleton.
@@ -121,11 +121,9 @@ impl Context {
     /// let builder = context.create_builder();
     /// ```
     pub fn create_builder(&self) -> Builder {
-        let builder = unsafe {
-            LLVMCreateBuilderInContext(self.context)
-        };
-
-        Builder::new(builder)
+        unsafe {
+            Builder::new(LLVMCreateBuilderInContext(self.context))
+        }
     }
 
     /// Creates a new `Module` for a `Context`.
@@ -141,11 +139,9 @@ impl Context {
     pub fn create_module(&self, name: &str) -> Module {
         let c_string = to_c_str(name);
 
-        let module = unsafe {
-            LLVMModuleCreateWithNameInContext(c_string.as_ptr(), self.context)
-        };
-
-        Module::new(module)
+        unsafe {
+            Module::new(LLVMModuleCreateWithNameInContext(c_string.as_ptr(), self.context))
+        }
     }
 
     /// Creates a new `Module` for the current `Context` from a `MemoryBuffer`.
@@ -185,10 +181,96 @@ impl Context {
         forget(memory_buffer);
 
         if code == 0 {
-            return Ok(Module::new(module));
+            unsafe {
+                return Ok(Module::new(module));
+            }
         }
 
-        Err(LLVMString::new(err_str))
+        unsafe {
+            Err(LLVMString::new(err_str))
+        }
+    }
+
+    /// Creates a inline asm function pointer.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use std::convert::TryFrom;
+    /// use inkwell::context::Context;
+    /// use inkwell::values::CallableValue;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("my_module");
+    /// let builder = context.create_builder();
+    /// let void_type = context.void_type();
+    /// let fn_type = void_type.fn_type(&[], false);
+    /// let fn_val = module.add_function("my_fn", fn_type, None);
+    /// let basic_block = context.append_basic_block(fn_val, "entry");
+    ///
+    /// builder.position_at_end(basic_block);
+    /// let asm_fn = context.i64_type().fn_type(&[context.i64_type().into(), context.i64_type().into()], false);
+    /// let asm = context.create_inline_asm(asm_fn, "syscall".to_string(), "=r,{rax},{rdi}".to_string(), true, false, None);
+    /// let params = &[context.i64_type().const_int(60, false).into(), context.i64_type().const_int(1, false).into()];
+    /// let callable_value = CallableValue::try_from(asm).unwrap();
+    /// builder.build_call(callable_value, params, "exit");
+    /// builder.build_return(None);
+    #[llvm_versions(7.0..=latest)]
+    pub fn create_inline_asm(&self, ty: FunctionType, mut assembly: String, mut constraints: String, sideeffects: bool, alignstack: bool, dialect: Option<InlineAsmDialect>) -> PointerValue {
+        let value = unsafe {
+            LLVMGetInlineAsm(
+                ty.as_type_ref(),
+                assembly.as_mut_ptr() as *mut ::libc::c_char,
+                assembly.len(),
+                constraints.as_mut_ptr() as *mut ::libc::c_char,
+                constraints.len(),
+                sideeffects as i32,
+                alignstack as i32,
+                dialect.unwrap_or(InlineAsmDialect::ATT).into()
+            )
+        };
+
+        unsafe {
+            PointerValue::new(value)
+        }
+    }
+    /// Creates a inline asm function pointer.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use std::convert::TryFrom;
+    /// use inkwell::context::Context;
+    /// use inkwell::values::CallableValue;
+    ///
+    /// let context = Context::create();
+    /// let module = context.create_module("my_module");
+    /// let builder = context.create_builder();
+    /// let void_type = context.void_type();
+    /// let fn_type = void_type.fn_type(&[], false);
+    /// let fn_val = module.add_function("my_fn", fn_type, None);
+    /// let basic_block = context.append_basic_block(fn_val, "entry");
+    ///
+    /// builder.position_at_end(basic_block);
+    /// let asm_fn = context.i64_type().fn_type(&[context.i64_type().into(), context.i64_type().into()], false);
+    /// let asm = context.create_inline_asm(asm_fn, "syscall".to_string(), "=r,{rax},{rdi}".to_string(), true, false);
+    /// let params = &[context.i64_type().const_int(60, false).into(), context.i64_type().const_int(1, false).into()];
+    /// let callable_value = CallableValue::try_from(asm).unwrap();
+    /// builder.build_call(callable_value, params, "exit");
+    /// builder.build_return(None);
+    #[llvm_versions(3.6..7.0)]
+    pub fn create_inline_asm(&self, ty: FunctionType, assembly: String, constraints: String, sideeffects: bool, alignstack: bool) -> PointerValue {
+        let value = unsafe {
+            LLVMConstInlineAsm(
+                ty.as_type_ref(),
+                assembly.as_ptr() as *const ::libc::c_char,
+                constraints.as_ptr() as *const ::libc::c_char,
+                sideeffects as i32,
+                alignstack as i32
+            )
+        };
+
+        unsafe {
+            PointerValue::new(value)
+        }
     }
 
     /// Gets the `VoidType`. It will be assigned the current context.
@@ -204,11 +286,9 @@ impl Context {
     /// assert_eq!(*void_type.get_context(), context);
     /// ```
     pub fn void_type(&self) -> VoidType {
-        let void_type = unsafe {
-            LLVMVoidTypeInContext(self.context)
-        };
-
-        VoidType::new(void_type)
+        unsafe {
+            VoidType::new(LLVMVoidTypeInContext(self.context))
+        }
     }
 
     /// Gets the `IntType` representing 1 bit width. It will be assigned the current context.
@@ -225,11 +305,9 @@ impl Context {
     /// assert_eq!(*bool_type.get_context(), context);
     /// ```
     pub fn bool_type(&self) -> IntType {
-        let bool_type = unsafe {
-            LLVMInt1TypeInContext(self.context)
-        };
-
-        IntType::new(bool_type)
+        unsafe {
+            IntType::new(LLVMInt1TypeInContext(self.context))
+        }
     }
 
     /// Gets the `IntType` representing 8 bit width. It will be assigned the current context.
@@ -246,11 +324,9 @@ impl Context {
     /// assert_eq!(*i8_type.get_context(), context);
     /// ```
     pub fn i8_type(&self) -> IntType {
-        let i8_type = unsafe {
-            LLVMInt8TypeInContext(self.context)
-        };
-
-        IntType::new(i8_type)
+        unsafe {
+            IntType::new(LLVMInt8TypeInContext(self.context))
+        }
     }
 
     /// Gets the `IntType` representing 16 bit width. It will be assigned the current context.
@@ -267,11 +343,9 @@ impl Context {
     /// assert_eq!(*i16_type.get_context(), context);
     /// ```
     pub fn i16_type(&self) -> IntType {
-        let i16_type = unsafe {
-            LLVMInt16TypeInContext(self.context)
-        };
-
-        IntType::new(i16_type)
+        unsafe {
+            IntType::new(LLVMInt16TypeInContext(self.context))
+        }
     }
 
     /// Gets the `IntType` representing 32 bit width. It will be assigned the current context.
@@ -288,11 +362,9 @@ impl Context {
     /// assert_eq!(*i32_type.get_context(), context);
     /// ```
     pub fn i32_type(&self) -> IntType {
-        let i32_type = unsafe {
-            LLVMInt32TypeInContext(self.context)
-        };
-
-        IntType::new(i32_type)
+        unsafe {
+            IntType::new(LLVMInt32TypeInContext(self.context))
+        }
     }
 
     /// Gets the `IntType` representing 64 bit width. It will be assigned the current context.
@@ -309,11 +381,9 @@ impl Context {
     /// assert_eq!(*i64_type.get_context(), context);
     /// ```
     pub fn i64_type(&self) -> IntType {
-        let i64_type = unsafe {
-            LLVMInt64TypeInContext(self.context)
-        };
-
-        IntType::new(i64_type)
+        unsafe {
+            IntType::new(LLVMInt64TypeInContext(self.context))
+        }
     }
 
     /// Gets the `IntType` representing 128 bit width. It will be assigned the current context.
@@ -350,11 +420,9 @@ impl Context {
     /// assert_eq!(*i42_type.get_context(), context);
     /// ```
     pub fn custom_width_int_type(&self, bits: u32) -> IntType {
-        let int_type = unsafe {
-            LLVMIntTypeInContext(self.context, bits)
-        };
-
-        IntType::new(int_type)
+        unsafe {
+            IntType::new(LLVMIntTypeInContext(self.context, bits))
+        }
     }
 
     /// Gets the `IntType` representing a bit width of a pointer. It will be assigned the referenced context.
@@ -390,7 +458,9 @@ impl Context {
             None => unsafe { LLVMIntPtrTypeInContext(self.context, target_data.target_data) },
         };
 
-        IntType::new(int_type_ptr)
+        unsafe {
+            IntType::new(int_type_ptr)
+        }
     }
 
     /// Gets the `FloatType` representing a 16 bit width. It will be assigned the current context.
@@ -407,11 +477,9 @@ impl Context {
     /// assert_eq!(*f16_type.get_context(), context);
     /// ```
     pub fn f16_type(&self) -> FloatType {
-        let f16_type = unsafe {
-            LLVMHalfTypeInContext(self.context)
-        };
-
-        FloatType::new(f16_type)
+        unsafe {
+            FloatType::new(LLVMHalfTypeInContext(self.context))
+        }
     }
 
     /// Gets the `FloatType` representing a 32 bit width. It will be assigned the current context.
@@ -428,11 +496,9 @@ impl Context {
     /// assert_eq!(*f32_type.get_context(), context);
     /// ```
     pub fn f32_type<'ctx>(&'ctx self) -> FloatType<'ctx> {
-        let f32_type = unsafe {
-            LLVMFloatTypeInContext(self.context)
-        };
-
-        FloatType::new(f32_type)
+        unsafe {
+            FloatType::new(LLVMFloatTypeInContext(self.context))
+        }
     }
 
     /// Gets the `FloatType` representing a 64 bit width. It will be assigned the current context.
@@ -449,11 +515,9 @@ impl Context {
     /// assert_eq!(*f64_type.get_context(), context);
     /// ```
     pub fn f64_type(&self) -> FloatType {
-        let f64_type = unsafe {
-            LLVMDoubleTypeInContext(self.context)
-        };
-
-        FloatType::new(f64_type)
+        unsafe {
+            FloatType::new(LLVMDoubleTypeInContext(self.context))
+        }
     }
 
     /// Gets the `FloatType` representing a 80 bit width. It will be assigned the current context.
@@ -470,11 +534,9 @@ impl Context {
     /// assert_eq!(*x86_f80_type.get_context(), context);
     /// ```
     pub fn x86_f80_type(&self) -> FloatType {
-        let f128_type = unsafe {
-            LLVMX86FP80TypeInContext(self.context)
-        };
-
-        FloatType::new(f128_type)
+        unsafe {
+            FloatType::new(LLVMX86FP80TypeInContext(self.context))
+        }
     }
 
     /// Gets the `FloatType` representing a 128 bit width. It will be assigned the current context.
@@ -492,11 +554,9 @@ impl Context {
     /// ```
     // IEEE 754-2008’s binary128 floats according to https://internals.rust-lang.org/t/pre-rfc-introduction-of-half-and-quadruple-precision-floats-f16-and-f128/7521
     pub fn f128_type(&self) -> FloatType {
-        let f128_type = unsafe {
-            LLVMFP128TypeInContext(self.context)
-        };
-
-        FloatType::new(f128_type)
+        unsafe {
+            FloatType::new(LLVMFP128TypeInContext(self.context))
+        }
     }
 
     /// Gets the `FloatType` representing a 128 bit width. It will be assigned the current context.
@@ -516,11 +576,9 @@ impl Context {
     /// ```
     // Two 64 bits according to https://internals.rust-lang.org/t/pre-rfc-introduction-of-half-and-quadruple-precision-floats-f16-and-f128/7521
     pub fn ppc_f128_type(&self) -> FloatType {
-        let f128_type = unsafe {
-            LLVMPPCFP128TypeInContext(self.context)
-        };
-
-        FloatType::new(f128_type)
+        unsafe {
+            FloatType::new(LLVMPPCFP128TypeInContext(self.context))
+        }
     }
 
     /// Creates a `StructType` definiton from heterogeneous types in the current `Context`.
@@ -542,11 +600,9 @@ impl Context {
         let mut field_types: Vec<LLVMTypeRef> = field_types.iter()
                                                            .map(|val| val.as_type_ref())
                                                            .collect();
-        let struct_type = unsafe {
-            LLVMStructTypeInContext(self.context, field_types.as_mut_ptr(), field_types.len() as u32, packed as i32)
-        };
-
-        StructType::new(struct_type)
+        unsafe {
+            StructType::new(LLVMStructTypeInContext(self.context, field_types.as_mut_ptr(), field_types.len() as u32, packed as i32))
+        }
     }
 
     /// Creates an opaque `StructType` with no type definition yet defined.
@@ -566,11 +622,9 @@ impl Context {
     pub fn opaque_struct_type(&self, name: &str) -> StructType {
         let c_string = to_c_str(name);
 
-        let struct_type = unsafe {
-            LLVMStructCreateNamed(self.context, c_string.as_ptr())
-        };
-
-        StructType::new(struct_type)
+        unsafe {
+            StructType::new(LLVMStructCreateNamed(self.context, c_string.as_ptr()))
+        }
     }
 
     /// Creates a constant `StructValue` from constant values.
@@ -593,11 +647,9 @@ impl Context {
         let mut args: Vec<LLVMValueRef> = values.iter()
                                                 .map(|val| val.as_value_ref())
                                                 .collect();
-        let value = unsafe {
-            LLVMConstStructInContext(self.context, args.as_mut_ptr(), args.len() as u32, packed as i32)
-        };
-
-        StructValue::new(value)
+        unsafe {
+            StructValue::new(LLVMConstStructInContext(self.context, args.as_mut_ptr(), args.len() as u32, packed as i32))
+        }
     }
 
     /// Append a named `BasicBlock` at the end of the referenced `FunctionValue`.
@@ -625,11 +677,10 @@ impl Context {
     pub fn append_basic_block(&self, function: FunctionValue, name: &str) -> BasicBlock {
         let c_string = to_c_str(name);
 
-        let bb = unsafe {
-            LLVMAppendBasicBlockInContext(self.context, function.as_value_ref(), c_string.as_ptr())
-        };
-
-        BasicBlock::new(bb).expect("Appending basic block should never fail")
+        unsafe {
+            BasicBlock::new(LLVMAppendBasicBlockInContext(self.context, function.as_value_ref(), c_string.as_ptr()))
+                .expect("Appending basic block should never fail")
+        }
     }
 
     /// Append a named `BasicBlock` after the referenced `BasicBlock`.
@@ -693,11 +744,10 @@ impl Context {
     pub fn prepend_basic_block(&self, basic_block: BasicBlock, name: &str) -> BasicBlock {
         let c_string = to_c_str(name);
 
-        let bb = unsafe {
-            LLVMInsertBasicBlockInContext(self.context, basic_block.basic_block, c_string.as_ptr())
-        };
-
-        BasicBlock::new(bb).expect("Prepending basic block should never fail")
+        unsafe {
+            BasicBlock::new(LLVMInsertBasicBlockInContext(self.context, basic_block.basic_block, c_string.as_ptr()))
+                .expect("Prepending basic block should never fail")
+        }
     }
 
     /// Creates a `MetadataValue` tuple of heterogeneous types (a "Node") for the current context. It can be assigned to a value.
@@ -736,11 +786,9 @@ impl Context {
         let mut tuple_values: Vec<LLVMValueRef> = values.iter()
                                                         .map(|val| val.as_value_ref())
                                                         .collect();
-        let metadata_value = unsafe {
-            LLVMMDNodeInContext(self.context, tuple_values.as_mut_ptr(), tuple_values.len() as u32)
-        };
-
-        MetadataValue::new(metadata_value)
+        unsafe {
+            MetadataValue::new(LLVMMDNodeInContext(self.context, tuple_values.as_mut_ptr(), tuple_values.len() as u32))
+        }
     }
 
     /// Creates a `MetadataValue` string for the current context. It can be assigned to a value.
@@ -774,11 +822,9 @@ impl Context {
     pub fn metadata_string(&self, string: &str) -> MetadataValue {
         let c_string = to_c_str(string);
 
-        let metadata_value = unsafe {
-            LLVMMDStringInContext(self.context, c_string.as_ptr(), string.len() as u32)
-        };
-
-        MetadataValue::new(metadata_value)
+        unsafe {
+            MetadataValue::new(LLVMMDStringInContext(self.context, c_string.as_ptr(), string.len() as u32))
+        }
     }
 
     /// Obtains the index of a metadata kind id. If the string doesn't exist, LLVM will add it at index `FIRST_CUSTOM_METADATA_KIND_ID` onward.
@@ -827,13 +873,11 @@ impl Context {
     ///
     /// assert!(enum_attribute.is_enum());
     /// ```
-    #[llvm_versions(4.0..=latest)]
+    #[llvm_versions(3.9..=latest)]
     pub fn create_enum_attribute(&self, kind_id: u32, val: u64) -> Attribute {
-        let attribute = unsafe {
-            LLVMCreateEnumAttribute(self.context, kind_id, val)
-        };
-
-        Attribute::new(attribute)
+        unsafe {
+            Attribute::new(LLVMCreateEnumAttribute(self.context, kind_id, val))
+        }
     }
 
     /// Creates a string `Attribute` in this `Context`.
@@ -848,13 +892,17 @@ impl Context {
     ///
     /// assert!(string_attribute.is_string());
     /// ```
-    #[llvm_versions(4.0..=latest)]
+    #[llvm_versions(3.9..=latest)]
     pub fn create_string_attribute(&self, key: &str, val: &str) -> Attribute {
-        let attribute = unsafe {
-            LLVMCreateStringAttribute(self.context, key.as_ptr() as *const _, key.len() as u32, val.as_ptr() as *const _, val.len() as u32)
-        };
-
-        Attribute::new(attribute)
+        unsafe {
+            Attribute::new(LLVMCreateStringAttribute(
+                self.context,
+                key.as_ptr() as *const _,
+                key.len() as u32,
+                val.as_ptr() as *const _,
+                val.len() as u32,
+            ))
+        }
     }
 
     /// Creates a const string which may be null terminated.
@@ -863,6 +911,7 @@ impl Context {
     ///
     /// ```no_run
     /// use inkwell::context::Context;
+    /// use inkwell::values::AnyValue;
     ///
     /// let context = Context::create();
     /// let string = context.const_string(b"my_string", false);
@@ -871,11 +920,14 @@ impl Context {
     /// ```
     // SubTypes: Should return VectorValue<IntValue<i8>>
     pub fn const_string(&self, string: &[u8], null_terminated: bool) -> VectorValue {
-        let ptr = unsafe {
-            LLVMConstStringInContext(self.context, string.as_ptr() as *const ::libc::c_char, string.len() as u32, !null_terminated as i32)
-        };
-
-        VectorValue::new(ptr)
+        unsafe {
+            VectorValue::new(LLVMConstStringInContext(
+                self.context,
+                string.as_ptr() as *const ::libc::c_char,
+                string.len() as u32,
+                !null_terminated as i32,
+            ))
+        }
     }
 
     pub(crate) fn set_diagnostic_handler(&self, handler: extern "C" fn (LLVMDiagnosticInfoRef, *mut c_void), void_ptr: *mut c_void) {
@@ -893,7 +945,7 @@ impl Drop for Context {
     }
 }
 
-/// A `ContextRef` is a smart pointer allowing borrowed access to a a type's `Context`.
+/// A `ContextRef` is a smart pointer allowing borrowed access to a type's `Context`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ContextRef<'ctx> {
     context: ManuallyDrop<Context>,
@@ -901,7 +953,7 @@ pub struct ContextRef<'ctx> {
 }
 
 impl<'ctx> ContextRef<'ctx> {
-    pub(crate) fn new(context: LLVMContextRef) -> Self {
+    pub(crate) unsafe fn new(context: LLVMContextRef) -> Self {
         ContextRef {
             context: ManuallyDrop::new(Context::new(context)),
             _marker: PhantomData,
@@ -909,17 +961,16 @@ impl<'ctx> ContextRef<'ctx> {
     }
 
     /// Gets a usable context object with a correct lifetime.
+    // FIXME: Not safe :(
     #[cfg(feature = "experimental")]
-    pub fn get(&self) -> &'ctx Context {
+    pub unsafe fn get(&self) -> &'ctx Context {
         // Safety: Although strictly untrue that a local reference to the context field
-        // is guarenteed to live for the entirety of 'ctx:
+        // is guaranteed to live for the entirety of 'ctx:
         // 1) ContextRef cannot outlive 'ctx
         // 2) Any method called called with this context object will inherit 'ctx,
         // which is its proper lifetime and does not point into this context object
         // specifically but towards the actual context pointer in LLVM.
-        unsafe {
-            &*(&*self.context as *const Context)
-        }
+        &*(&*self.context as *const Context)
     }
 }
 

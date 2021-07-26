@@ -4,7 +4,6 @@ use llvm_sys::prelude::{LLVMBasicBlockRef, LLVMValueRef};
 use std::ffi::CStr;
 
 use crate::basic_block::BasicBlock;
-use crate::support::LLVMString;
 use crate::values::traits::AsValueRef;
 use crate::values::{BasicValue, BasicValueEnum, InstructionValue, Value};
 
@@ -17,7 +16,7 @@ pub struct PhiValue<'ctx> {
 }
 
 impl<'ctx> PhiValue<'ctx> {
-    pub(crate) fn new(value: LLVMValueRef) -> Self {
+    pub(crate) unsafe fn new(value: LLVMValueRef) -> Self {
         assert!(!value.is_null());
 
         PhiValue {
@@ -49,15 +48,17 @@ impl<'ctx> PhiValue<'ctx> {
         }
 
         let basic_block = unsafe {
-            LLVMGetIncomingBlock(self.as_value_ref(), index)
+            BasicBlock::new(LLVMGetIncomingBlock(self.as_value_ref(), index)).expect("Invalid BasicBlock")
         };
         let value = unsafe {
-            LLVMGetIncomingValue(self.as_value_ref(), index)
+            BasicValueEnum::new(LLVMGetIncomingValue(self.as_value_ref(), index))
         };
 
-        Some((BasicValueEnum::new(value), BasicBlock::new(basic_block).expect("Invalid BasicBlock")))
+        Some((value, basic_block))
     }
 
+    /// Gets the name of a `ArrayValue`. If the value is a constant, this will
+    /// return an empty string.
     pub fn get_name(&self) -> &CStr {
         self.phi_value.get_name()
     }
@@ -75,14 +76,6 @@ impl<'ctx> PhiValue<'ctx> {
         self.phi_value.is_undef()
     }
 
-    pub fn print_to_string(self) -> LLVMString {
-        self.phi_value.print_to_string()
-    }
-
-    pub fn print_to_stderr(self) {
-        self.phi_value.print_to_stderr()
-    }
-
     // SubType: -> InstructionValue<Phi>
     pub fn as_instruction(self) -> InstructionValue<'ctx> {
         self.phi_value.as_instruction().expect("PhiValue should always be a Phi InstructionValue")
@@ -93,7 +86,9 @@ impl<'ctx> PhiValue<'ctx> {
     }
 
     pub fn as_basic_value(self) -> BasicValueEnum<'ctx> {
-        BasicValueEnum::new(self.as_value_ref())
+        unsafe {
+            BasicValueEnum::new(self.as_value_ref())
+        }
     }
 }
 

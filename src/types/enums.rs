@@ -4,7 +4,7 @@ use llvm_sys::prelude::LLVMTypeRef;
 
 use crate::types::{IntType, VoidType, FunctionType, PointerType, VectorType, ArrayType, StructType, FloatType};
 use crate::types::traits::AsTypeRef;
-use crate::values::IntValue;
+use crate::values::{BasicValue, BasicValueEnum, IntValue};
 
 use std::convert::TryFrom;
 
@@ -78,7 +78,7 @@ enum_type_set! {
         ArrayType,
         /// A floating point type.
         FloatType,
-        // An integer type.
+        /// An integer type.
         IntType,
         /// A pointer type.
         PointerType,
@@ -90,12 +90,8 @@ enum_type_set! {
 }
 
 impl<'ctx> AnyTypeEnum<'ctx> {
-    pub(crate) fn new(type_: LLVMTypeRef) -> Self {
-        let type_kind = unsafe {
-            LLVMGetTypeKind(type_)
-        };
-
-        match type_kind {
+    pub(crate) unsafe fn new(type_: LLVMTypeRef) -> Self {
+        match LLVMGetTypeKind(type_) {
             LLVMTypeKind::LLVMVoidTypeKind => AnyTypeEnum::VoidType(VoidType::new(type_)),
             LLVMTypeKind::LLVMHalfTypeKind |
             LLVMTypeKind::LLVMFloatTypeKind |
@@ -103,6 +99,8 @@ impl<'ctx> AnyTypeEnum<'ctx> {
             LLVMTypeKind::LLVMX86_FP80TypeKind |
             LLVMTypeKind::LLVMFP128TypeKind |
             LLVMTypeKind::LLVMPPC_FP128TypeKind => AnyTypeEnum::FloatType(FloatType::new(type_)),
+            #[cfg(any(feature = "llvm11-0", feature = "llvm12-0"))]
+            LLVMTypeKind::LLVMBFloatTypeKind => AnyTypeEnum::FloatType(FloatType::new(type_)),
             LLVMTypeKind::LLVMLabelTypeKind => panic!("FIXME: Unsupported type: Label"),
             LLVMTypeKind::LLVMIntegerTypeKind => AnyTypeEnum::IntType(IntType::new(type_)),
             LLVMTypeKind::LLVMFunctionTypeKind => AnyTypeEnum::FunctionType(FunctionType::new(type_)),
@@ -110,8 +108,12 @@ impl<'ctx> AnyTypeEnum<'ctx> {
             LLVMTypeKind::LLVMArrayTypeKind => AnyTypeEnum::ArrayType(ArrayType::new(type_)),
             LLVMTypeKind::LLVMPointerTypeKind => AnyTypeEnum::PointerType(PointerType::new(type_)),
             LLVMTypeKind::LLVMVectorTypeKind => AnyTypeEnum::VectorType(VectorType::new(type_)),
+            #[cfg(any(feature = "llvm11-0", feature = "llvm12-0"))]
+            LLVMTypeKind::LLVMScalableVectorTypeKind => AnyTypeEnum::VectorType(VectorType::new(type_)),
             LLVMTypeKind::LLVMMetadataTypeKind => panic!("FIXME: Unsupported type: Metadata"),
             LLVMTypeKind::LLVMX86_MMXTypeKind => panic!("FIXME: Unsupported type: MMX"),
+            #[cfg(feature = "llvm12-0")]
+            LLVMTypeKind::LLVMX86_AMXTypeKind => panic!("FIXME: Unsupported type: AMX"),
             #[cfg(not(any(feature = "llvm3-6", feature = "llvm3-7")))]
             LLVMTypeKind::LLVMTokenTypeKind => panic!("FIXME: Unsupported type: Token"),
         }
@@ -119,14 +121,16 @@ impl<'ctx> AnyTypeEnum<'ctx> {
 
     /// This will panic if type is a void or function type.
     pub(crate) fn to_basic_type_enum(&self) -> BasicTypeEnum<'ctx> {
-        BasicTypeEnum::new(self.as_type_ref())
+        unsafe {
+            BasicTypeEnum::new(self.as_type_ref())
+        }
     }
 
     pub fn into_array_type(self) -> ArrayType<'ctx> {
         if let AnyTypeEnum::ArrayType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the ArrayType variant", self);
         }
     }
 
@@ -134,7 +138,7 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::FloatType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the FloatType variant", self);
         }
     }
 
@@ -142,7 +146,7 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::FunctionType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the FunctionType variant", self);
         }
     }
 
@@ -150,7 +154,7 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::IntType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the IntType variant", self);
         }
     }
 
@@ -158,7 +162,7 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::PointerType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the PointerType variant", self);
         }
     }
 
@@ -166,7 +170,7 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::StructType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the StructType variant", self);
         }
     }
 
@@ -174,7 +178,7 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::VectorType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the VectorType variant", self);
         }
     }
 
@@ -182,72 +186,40 @@ impl<'ctx> AnyTypeEnum<'ctx> {
         if let AnyTypeEnum::VoidType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the VoidType variant", self);
         }
     }
 
     pub fn is_array_type(self) -> bool {
-        if let AnyTypeEnum::ArrayType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::ArrayType(_))
     }
 
     pub fn is_float_type(self) -> bool {
-        if let AnyTypeEnum::FloatType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::FloatType(_))
     }
 
     pub fn is_function_type(self) -> bool {
-        if let AnyTypeEnum::FunctionType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::FunctionType(_))
     }
 
     pub fn is_int_type(self) -> bool {
-        if let AnyTypeEnum::IntType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::IntType(_))
     }
 
     pub fn is_pointer_type(self) -> bool {
-        if let AnyTypeEnum::PointerType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::PointerType(_))
     }
 
     pub fn is_struct_type(self) -> bool {
-        if let AnyTypeEnum::StructType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::StructType(_))
     }
 
     pub fn is_vector_type(self) -> bool {
-        if let AnyTypeEnum::VectorType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::VectorType(_))
     }
 
     pub fn is_void_type(self) -> bool {
-        if let AnyTypeEnum::VoidType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, AnyTypeEnum::VoidType(_))
     }
 
     pub fn size_of(&self) -> Option<IntValue<'ctx>> {
@@ -265,25 +237,29 @@ impl<'ctx> AnyTypeEnum<'ctx> {
 }
 
 impl<'ctx> BasicTypeEnum<'ctx> {
-    pub(crate) fn new(type_: LLVMTypeRef) -> Self {
-        let type_kind = unsafe {
-            LLVMGetTypeKind(type_)
-        };
-
-        match type_kind {
+    pub(crate) unsafe fn new(type_: LLVMTypeRef) -> Self {
+        match LLVMGetTypeKind(type_) {
             LLVMTypeKind::LLVMHalfTypeKind |
             LLVMTypeKind::LLVMFloatTypeKind |
             LLVMTypeKind::LLVMDoubleTypeKind |
             LLVMTypeKind::LLVMX86_FP80TypeKind |
             LLVMTypeKind::LLVMFP128TypeKind |
             LLVMTypeKind::LLVMPPC_FP128TypeKind => BasicTypeEnum::FloatType(FloatType::new(type_)),
+            #[cfg(any(feature = "llvm11-0", feature = "llvm12-0"))]
+            LLVMTypeKind::LLVMBFloatTypeKind => BasicTypeEnum::FloatType(FloatType::new(type_)),
             LLVMTypeKind::LLVMIntegerTypeKind => BasicTypeEnum::IntType(IntType::new(type_)),
             LLVMTypeKind::LLVMStructTypeKind => BasicTypeEnum::StructType(StructType::new(type_)),
             LLVMTypeKind::LLVMPointerTypeKind => BasicTypeEnum::PointerType(PointerType::new(type_)),
             LLVMTypeKind::LLVMArrayTypeKind => BasicTypeEnum::ArrayType(ArrayType::new(type_)),
             LLVMTypeKind::LLVMVectorTypeKind => BasicTypeEnum::VectorType(VectorType::new(type_)),
+            #[cfg(any(feature = "llvm11-0", feature = "llvm12-0"))]
+            LLVMTypeKind::LLVMScalableVectorTypeKind => BasicTypeEnum::VectorType(VectorType::new(type_)),
             LLVMTypeKind::LLVMMetadataTypeKind => unreachable!("Unsupported basic type: Metadata"),
+            // see https://llvm.org/docs/LangRef.html#x86-mmx-type
             LLVMTypeKind::LLVMX86_MMXTypeKind => unreachable!("Unsupported basic type: MMX"),
+            // see https://llvm.org/docs/LangRef.html#x86-amx-type
+            #[cfg(feature = "llvm12-0")]
+            LLVMTypeKind::LLVMX86_AMXTypeKind => unreachable!("Unsupported basic type: AMX"),
             LLVMTypeKind::LLVMLabelTypeKind => unreachable!("Unsupported basic type: Label"),
             LLVMTypeKind::LLVMVoidTypeKind => unreachable!("Unsupported basic type: VoidType"),
             LLVMTypeKind::LLVMFunctionTypeKind => unreachable!("Unsupported basic type: FunctionType"),
@@ -296,7 +272,7 @@ impl<'ctx> BasicTypeEnum<'ctx> {
         if let BasicTypeEnum::ArrayType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the ArrayType variant", self);
         }
     }
 
@@ -304,7 +280,7 @@ impl<'ctx> BasicTypeEnum<'ctx> {
         if let BasicTypeEnum::FloatType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the FloatType variant", self);
         }
     }
 
@@ -312,7 +288,7 @@ impl<'ctx> BasicTypeEnum<'ctx> {
         if let BasicTypeEnum::IntType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the IntType variant", self);
         }
     }
 
@@ -320,7 +296,7 @@ impl<'ctx> BasicTypeEnum<'ctx> {
         if let BasicTypeEnum::PointerType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the PointerType variant", self);
         }
     }
 
@@ -328,7 +304,7 @@ impl<'ctx> BasicTypeEnum<'ctx> {
         if let BasicTypeEnum::StructType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the StructType variant", self);
         }
     }
 
@@ -336,55 +312,53 @@ impl<'ctx> BasicTypeEnum<'ctx> {
         if let BasicTypeEnum::VectorType(t) = self {
             t
         } else {
-            panic!("Found {:?} but expected another variant", self);
+            panic!("Found {:?} but expected the VectorType variant", self);
         }
     }
 
     pub fn is_array_type(self) -> bool {
-        if let BasicTypeEnum::ArrayType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, BasicTypeEnum::ArrayType(_))
     }
 
     pub fn is_float_type(self) -> bool {
-        if let BasicTypeEnum::FloatType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, BasicTypeEnum::FloatType(_))
     }
 
     pub fn is_int_type(self) -> bool {
-        if let BasicTypeEnum::IntType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, BasicTypeEnum::IntType(_))
     }
 
     pub fn is_pointer_type(self) -> bool {
-        if let BasicTypeEnum::PointerType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, BasicTypeEnum::PointerType(_))
     }
 
     pub fn is_struct_type(self) -> bool {
-        if let BasicTypeEnum::StructType(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, BasicTypeEnum::StructType(_))
     }
 
     pub fn is_vector_type(self) -> bool {
-        if let BasicTypeEnum::VectorType(_) = self {
-            true
-        } else {
-            false
+        matches!(self, BasicTypeEnum::VectorType(_))
+    }
+
+    /// Creates a constant `BasicValueZero`.
+    ///
+    /// # Example
+    /// ```
+    /// use inkwell::context::Context;
+    /// use crate::inkwell::types::BasicType;
+    ///
+    /// let context = Context::create();
+    /// let f32_type = context.f32_type().as_basic_type_enum();
+    /// let f32_zero = f32_type.const_zero();
+    /// ```
+    pub fn const_zero(self) -> BasicValueEnum<'ctx> {
+        match self {
+            BasicTypeEnum::ArrayType(ty) => ty.const_zero().as_basic_value_enum(),
+            BasicTypeEnum::FloatType(ty) => ty.const_zero().as_basic_value_enum(),
+            BasicTypeEnum::IntType(ty) => ty.const_zero().as_basic_value_enum(),
+            BasicTypeEnum::PointerType(ty) => ty.const_zero().as_basic_value_enum(),
+            BasicTypeEnum::StructType(ty) => ty.const_zero().as_basic_value_enum(),
+            BasicTypeEnum::VectorType(ty) => ty.const_zero().as_basic_value_enum(),
         }
     }
 }

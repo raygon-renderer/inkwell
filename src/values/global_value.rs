@@ -9,6 +9,8 @@ use llvm_sys::core::{LLVMHasUnnamedAddr, LLVMSetUnnamedAddr};
 use llvm_sys::core::{LLVMGetUnnamedAddress, LLVMSetUnnamedAddress};
 #[llvm_versions(7.0..=latest)]
 use llvm_sys::LLVMUnnamedAddr;
+#[llvm_versions(8.0..=latest)]
+use llvm_sys::core::LLVMGlobalSetMetadata;
 use llvm_sys::prelude::LLVMValueRef;
 
 use std::ffi::CStr;
@@ -20,6 +22,8 @@ use crate::support::{to_c_str, LLVMString};
 use crate::comdat::Comdat;
 use crate::values::traits::AsValueRef;
 use crate::values::{BasicValueEnum, BasicValue, PointerValue, Value};
+#[llvm_versions(8.0..=latest)]
+use crate::values::MetadataValue;
 
 // REVIEW: GlobalValues are always PointerValues. With SubTypes, we should
 // compress this into a PointerValue<Global> type
@@ -29,12 +33,17 @@ pub struct GlobalValue<'ctx> {
 }
 
 impl<'ctx> GlobalValue<'ctx> {
-    pub(crate) fn new(value: LLVMValueRef) -> Self {
+    pub(crate) unsafe fn new(value: LLVMValueRef) -> Self {
         assert!(!value.is_null());
 
         GlobalValue {
             global_value: Value::new(value),
         }
+    }
+
+    /// Gets the name of a `GlobalValue`.
+    pub fn get_name(&self) -> &CStr {
+        self.global_value.get_name()
     }
 
     pub fn get_previous_global(self) -> Option<GlobalValue<'ctx>> {
@@ -46,7 +55,9 @@ impl<'ctx> GlobalValue<'ctx> {
             return None;
         }
 
-        Some(GlobalValue::new(value))
+        unsafe {
+            Some(GlobalValue::new(value))
+        }
     }
 
     pub fn get_next_global(self) -> Option<GlobalValue<'ctx>> {
@@ -58,7 +69,9 @@ impl<'ctx> GlobalValue<'ctx> {
             return None;
         }
 
-        Some(GlobalValue::new(value))
+        unsafe {
+            Some(GlobalValue::new(value))
+        }
     }
 
     pub fn get_dll_storage_class(self) -> DLLStorageClass {
@@ -71,7 +84,7 @@ impl<'ctx> GlobalValue<'ctx> {
 
     pub fn set_dll_storage_class(self, dll_storage_class: DLLStorageClass) {
         unsafe {
-            LLVMSetDLLStorageClass(self.as_value_ref(), dll_storage_class.as_llvm_enum())
+            LLVMSetDLLStorageClass(self.as_value_ref(), dll_storage_class.into())
         }
     }
 
@@ -84,7 +97,9 @@ impl<'ctx> GlobalValue<'ctx> {
             return None;
         }
 
-        Some(BasicValueEnum::new(value))
+        unsafe {
+            Some(BasicValueEnum::new(value))
+        }
     }
 
     // SubType: This input type should be tied to the BasicType
@@ -214,7 +229,7 @@ impl<'ctx> GlobalValue<'ctx> {
 
     pub fn set_visibility(self, visibility: GlobalVisibility) {
         unsafe {
-            LLVMSetVisibility(self.as_value_ref(), visibility.as_llvm_enum())
+            LLVMSetVisibility(self.as_value_ref(), visibility.into())
         }
     }
 
@@ -245,7 +260,9 @@ impl<'ctx> GlobalValue<'ctx> {
     }
 
     pub fn as_pointer_value(self) -> PointerValue<'ctx> {
-        PointerValue::new(self.as_value_ref())
+        unsafe {
+            PointerValue::new(self.as_value_ref())
+        }
     }
 
     pub fn get_alignment(self) -> u32 {
@@ -257,6 +274,14 @@ impl<'ctx> GlobalValue<'ctx> {
     pub fn set_alignment(self, alignment: u32) {
         unsafe {
             LLVMSetAlignment(self.as_value_ref(), alignment)
+        }
+    }
+
+    /// Sets a metadata of the given type on the GlobalValue
+    #[llvm_versions(8.0..=latest)]
+    pub fn set_metadata(self, metadata: MetadataValue<'ctx>, kind_id: u32) {
+        unsafe {
+            LLVMGlobalSetMetadata(self.as_value_ref(), kind_id, metadata.as_metadata_ref())
         }
     }
 
@@ -307,16 +332,14 @@ impl<'ctx> GlobalValue<'ctx> {
     }
 
     pub fn get_linkage(self) -> Linkage {
-        let linkage = unsafe {
-            LLVMGetLinkage(self.as_value_ref())
-        };
-
-        Linkage::new(linkage)
+        unsafe {
+            LLVMGetLinkage(self.as_value_ref()).into()
+        }
     }
 
     pub fn set_linkage(self, linkage: Linkage) {
         unsafe {
-            LLVMSetLinkage(self.as_value_ref(), linkage.as_llvm_enum())
+            LLVMSetLinkage(self.as_value_ref(), linkage.into())
         }
     }
 

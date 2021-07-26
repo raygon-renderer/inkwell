@@ -2,7 +2,6 @@ use llvm_sys::prelude::LLVMValueRef;
 
 use std::ffi::CStr;
 
-use crate::support::LLVMString;
 use crate::types::StructType;
 use crate::values::traits::AsValueRef;
 use crate::values::{InstructionValue, Value};
@@ -13,7 +12,7 @@ pub struct StructValue<'ctx> {
 }
 
 impl<'ctx> StructValue<'ctx> {
-    pub(crate) fn new(value: LLVMValueRef) -> Self {
+    pub(crate) unsafe fn new(value: LLVMValueRef) -> Self {
         assert!(!value.is_null());
 
         StructValue {
@@ -21,16 +20,16 @@ impl<'ctx> StructValue<'ctx> {
         }
     }
 
+    /// Gets the name of a `StructValue`. If the value is a constant, this will
+    /// return an empty string.
     pub fn get_name(&self) -> &CStr {
         self.struct_value.get_name()
     }
 
-    pub fn set_name(self, name: &str) {
-        self.struct_value.set_name(name);
-    }
-
     pub fn get_type(self) -> StructType<'ctx> {
-        StructType::new(self.struct_value.get_type())
+        unsafe {
+            StructType::new(self.struct_value.get_type())
+        }
     }
 
     pub fn is_null(self) -> bool {
@@ -39,10 +38,6 @@ impl<'ctx> StructValue<'ctx> {
 
     pub fn is_undef(self) -> bool {
         self.struct_value.is_undef()
-    }
-
-    pub fn print_to_string(self) -> LLVMString {
-        self.struct_value.print_to_string()
     }
 
     pub fn print_to_stderr(self) {
